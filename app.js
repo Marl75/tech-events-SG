@@ -43,9 +43,20 @@ function list() {
 }
 function card(e, full = true) {
   const t = L.today(), end = L.closed(e, t) ? T('Inscriptions closes', "Registration closed") : e.regDeadline ? T("S'inscrire avant le ", 'Register by ') + short(e.regDeadline) : '';
-  return h('button', { class:'card', onclick:() => open(e.id) },
-    h('span', { class:'meta small' }, h('i', { class:'dot', color:type(e)[1] }), h('span', { class:'grow' }, full ? when(e) : hours(e) || T('Toute la journée', "All day")), e.priceKind === 'paid' && h('span', { class:'tag' }, T('Payant', 'Paid'))),
-    h('strong', {}, e.title), h('span', { class:'small' }, e.venue || T('Lieu non précisé', "Venue not stated"), e.verified === false && T(' · date à confirmer', " \u00b7 date to be confirmed")), end && h('div', { class:'small red' }, end));
+  const on = saved(e.id);
+  return h('div', { class:'card event' },
+    h('button', { class:'body', onclick:() => open(e.id) },
+      e.online && h('span', { class:'tag online' }, T('En ligne', 'Online')),
+      h('span', { class:'meta small' }, h('i', { class:'dot', color:type(e)[1] }), h('span', { class:'grow' }, full ? when(e) : hours(e) || T('Toute la journée', "All day")), e.priceKind === 'paid' && h('span', { class:'tag' }, T('Payant', 'Paid'))),
+      h('strong', {}, e.title), h('span', { class:'small' }, (e.online ? e.organizer : e.venue) || T('Lieu non précisé', "Venue not stated"), e.verified === false && T(' · date à confirmer', " \u00b7 date to be confirmed")), end && h('div', { class:'small red' }, end)),
+    h('button', { class:'icon save', 'data-save':e.id, 'aria-pressed':String(on), 'aria-label':`${T('Enregistrer', 'Save')} : ${e.title}`, onclick:() => quickSave(e) }, icon('mark', on)));
+}
+// Signet des cartes : enregistre dans Suivis (« À décider ») sans ouvrir la fiche.
+const saved = id => ['follow', 'going'].includes(S.user.status[id]);
+function quickSave(e) {
+  const was = saved(e.id); setStatus(e.id, was ? null : 'follow');
+  document.querySelector(`[data-save="${CSS.escape(e.id)}"]`)?.focus({ preventScroll:true });
+  toast(was ? T('Retiré des Suivis', 'Removed from Saved') : T('Ajouté aux Suivis', 'Added to Saved'));
 }
 function move(n) { S.week = L.add(S.week, 7 * n); S.day = L.add(S.day, 7 * n); render(); }
 function home() {
@@ -76,7 +87,7 @@ function detail() {
     h('h1', { style:'margin:18px 0 8px;line-height:1.2' }, e.title), h('p', { class:'meta small' }, h('i', { class:'dot', color:type(e)[1] }), [label(type(e)), e.organizer].filter(Boolean).join(', ')),
     h('div', { class:'seg' }, [['follow',T('À décider', "To decide")],['going',T("J'y vais", "Going")],['hide',T('Masquer', "Hide")]].map(([k, l]) => h('button', { 'aria-pressed':String(st === k), onclick:() => setStatus(e.id, st === k ? null : k) }, l))),
     url && h('a', { class:'primary', style:'margin-bottom:16px', href:url, target:'_blank', rel:'noopener noreferrer' }, T('Voir le détail', "View details")),
-    info(T('Quand', "When"), when(e), e.verified === false ? T('Date à confirmer', "Date to be confirmed") : ''), info(T('Où', "Where"), e.venue || T('Non précisé', 'Not stated')),
+    info(T('Quand', "When"), when(e), e.verified === false ? T('Date à confirmer', "Date to be confirmed") : ''), info(T('Où', "Where"), e.online ? T('En ligne', 'Online') : e.venue || T('Non précisé', 'Not stated')),
     h('div', { class:'two' }, info(T('Prix', "Price"), price(e), e.priceNote), info(T('Inscription', "Registration"), L.closed(e, t) ? T('Closes', "Closed") : e.regDeadline ? T('avant le ', 'by ') + short(e.regDeadline) : T('Date non précisée', "Deadline not stated"), e.regNote, (e.regDeadline || L.closed(e, t)) && 'red')),
     e.notes && h('div', { class:'card' }, e.notes),
     h('label', { class:'small', for:'note' }, T('Ma note', "My note")), h('textarea', { id:'note', rows:3, maxlength:4000, placeholder:T('Qui rencontrer ?', "Who to meet?"), style:'margin:6px 0 14px', oninput:ev => { S.user.notes[e.id] = ev.target.value; save(); } }, S.user.notes[e.id] || ''),
@@ -92,7 +103,7 @@ function follows() {
   const g = k => S.events.filter(e => S.user.status[e.id] === k).sort((a, b) => a.date.localeCompare(b.date)), t = L.today();
   const part = (title, l) => l.length ? [h('h2', {}, title), ...l.map(e => card(e))] : [];
   const going = g('going'), dec = g('follow'), all = [part(T('À décider', "To decide"), dec.filter(e => !L.past(e, t))), part(T("J'y vais", "Going"), going.filter(e => !L.past(e, t))), part(T('Passés', "Past"), [...going, ...dec].filter(e => L.past(e, t))), part(T('Masqués', "Hidden"), g('hide'))].flat();
-  return [h('h1', {}, T('Suivis', 'Saved')), ...(all.length ? all : [h('p', { class:'empty' }, T('Ouvre un event et touche le signet pour le retrouver ici.', "Open an event and tap the bookmark to find it here."))]),
+  return [h('h1', {}, T('Suivis', 'Saved')), ...(all.length ? all : [h('p', { class:'empty' }, T('Touche le signet d’un event pour le retrouver ici.', "Tap the bookmark on an event to find it here."))]),
     h('h2', {}, T('Tes données', "Your data")), h('p', { class:'small' }, T('Ton suivi et tes notes restent sur ce téléphone. Garde une copie de temps en temps.', "Your saved events and notes stay on this device. Keep a backup from time to time.")),
     h('button', { class:'second', onclick:() => give('tech-events-sg-sauvegarde.json', JSON.stringify(S.user, null, 1), 'application/json') }, T('Sauvegarder', "Back up")),
     h('button', { class:'second', onclick:() => $('file').click() }, T('Restaurer une sauvegarde', "Restore a backup")),

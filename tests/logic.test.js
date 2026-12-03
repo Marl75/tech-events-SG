@@ -18,6 +18,7 @@ for (const e of ev) {
   a(['free', 'paid', 'unknown'].includes(e.priceKind), 'priceKind ' + e.id);
   a(/^https:\/\//.test(e.url), 'url ' + e.id);
   a(typeof e.verified === 'boolean', 'verified ' + e.id);
+  a(e.online === undefined || e.online === true, 'online ' + e.id);
   a(real(e.date), 'date ' + e.id);
   a(!e.endDate || (real(e.endDate) && e.endDate >= e.date), 'endDate ' + e.id);
   a(!e.regDeadline || (real(e.regDeadline) && e.regDeadline <= (e.endDate || e.date)), 'regDeadline ' + e.id);
