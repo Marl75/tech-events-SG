@@ -7,3 +7,4 @@ a(L.ics({ id:'x', title:'A, B', date:'2026-12-10', time:'09:00', endTime:'17:00'
 a(L.ics({ id:'x', title:'A', date:'2026-12-02', endDate:'2026-12-04' }).includes('DTEND;VALUE=DATE:20261205'));
 a(ev.every(L.valid)); a.equal(new Set(ev.map(e => e.id)).size, ev.length);
 console.log('OK', ev.length, 'events');
+require('assert')(ev.every(e => e.en && (!e.notes || e.en.notes) && (!e.priceNote || e.en.priceNote) && (!e.regNote || e.en.regNote)));
