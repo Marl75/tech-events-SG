@@ -18,6 +18,7 @@ async function page(url) {
 const sgt = t => { const s = new Date(+new Date(t) + 8 * 36e5).toISOString(); return [s.slice(0, 10), s.slice(11, 16)]; };
 function add(e) {
   const t = +new Date(e.start); if (!(t > now - 6 * 36e5 && t < end) || !e.title || !e.url) return;
+  if (src.exclude.some(x => `${e.title} ${e.organizer}`.toLowerCase().includes(x.toLowerCase()))) return;
   const [date, time] = sgt(e.start), [endDate, endTime] = e.end ? sgt(e.end) : [date, ''];
   const { start, end: _, ...rest } = e;
   if (!out.has(e.url)) out.set(e.url, { date, time, ...(endDate !== date && { endDate }), ...(endTime && { endTime }), ...rest });
