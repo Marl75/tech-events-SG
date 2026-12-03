@@ -1,5 +1,5 @@
 // Réseau d'abord, copie locale si hors connexion. Le préfixe évite de toucher au cache des autres applis du même site.
-const PRE = 'tech-events-sg-', CACHE = PRE + 'v4';
+const PRE = 'tech-events-sg-', CACHE = PRE + 'v5';
 const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'app.js', 'events.json', 'manifest.json', 'icons/lien-180.png', 'icons/lien-192.png', 'icons/lien-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(PRE) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

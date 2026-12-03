@@ -3,7 +3,7 @@ const TYPES = { french:['French Tech','#2f5fd0','French Tech'], product:['Produi
 const MONTHS_FR = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MONTHS_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS_FR = ['dim','lun','mar','mer','jeu','ven','sam'], DAYS_EN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const ICON = { cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', mark:'M6 4h12v16l-6-4-6 4z', filter:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M10 15v4', search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4', back:'M19 12H5M11 6l-6 6 6 6', left:'M14 6l-6 6 6 6', right:'M10 6l6 6-6 6' };
+const ICON = { cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', mark:'M6 4h12v16l-6-4-6 4z', filter:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M10 15v4', search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4', back:'M19 12H5M11 6l-6 6 6 6', left:'M14 6l-6 6 6 6', right:'M10 6l6 6-6 6', close:'M6 6l12 12M18 6L6 18' };
 const KEY = 'tech-events-sg-v1', LANG_KEY = 'tech-events-sg-lang';
 // Langue : ?lang=, puis le choix enregistré, puis celle du navigateur (anglais si ce n'est pas le français).
 let lang = new URLSearchParams(location.search).get('lang');
@@ -13,8 +13,9 @@ const T = (fr, en) => lang === 'en' ? en : fr;
 const months = () => T(MONTHS_FR, MONTHS_EN), days = () => T(DAYS_FR, DAYS_EN);
 const localize = e => lang === 'en' && e.en && typeof e.en === 'object' ? { ...e, ...e.en, id:e.id, date:e.date } : e;
 let RAW = [];
+const wide = matchMedia('(min-width:1000px)'); // ordinateur : trois colonnes, voir desktop()
 function setLang(l) { lang = l; try { localStorage.setItem(LANG_KEY, l); } catch {} const u = new URL(location); u.searchParams.delete('lang'); history.replaceState(history.state, '', u); S.events = RAW.map(localize); render(); }
-const S = { tab:'home', id:null, day:L.today(), week:L.monday(L.today()), q:null, events:[], error:false, user:{ status:{}, notes:{}, off:[], price:'all', hideClosed:false } };
+const S = { tab:'home', id:null, day:L.today(), week:L.monday(L.today()), month:L.today().slice(0, 7), q:null, events:[], error:false, user:{ status:{}, notes:{}, off:[], price:'all', hideClosed:false } };
 try { const u = JSON.parse(localStorage.getItem(KEY)); if (u) Object.assign(S.user, clean(u)); } catch {}
 
 function clean(u) { // n'accepte que les champs attendus, y compris depuis une sauvegarde importée
@@ -44,8 +45,8 @@ function list() {
 function card(e, full = true) {
   const t = L.today(), end = L.closed(e, t) ? T('Inscriptions closes', "Registration closed") : e.regDeadline ? T("S'inscrire avant le ", 'Register by ') + short(e.regDeadline) : '';
   const on = saved(e.id);
-  return h('div', { class:'card event' },
-    h('button', { class:'body', onclick:() => open(e.id) },
+  return h('div', { class:`card event${wide.matches && S.id === e.id ? ' sel' : ''}` },
+    h('button', { class:'body', 'data-k':'e-' + e.id, 'aria-current':wide.matches && S.id === e.id ? 'true' : null, onclick:() => open(e.id) },
       e.online && h('span', { class:'tag online' }, T('En ligne', 'Online')),
       h('span', { class:'meta small' }, h('i', { class:'dot', color:type(e)[1] }), h('span', { class:'grow' }, full ? when(e) : hours(e) || T('Toute la journée', "All day")), e.priceKind === 'paid' && h('span', { class:'tag' }, T('Payant', 'Paid'))),
       h('strong', {}, e.title), h('span', { class:'small' }, (e.online ? e.organizer : e.venue) || T('Lieu non précisé', "Venue not stated"), e.verified === false && T(' · date à confirmer', " \u00b7 date to be confirmed")), end && h('div', { class:'small red' }, end)),
@@ -79,11 +80,11 @@ function home() {
 }
 function setStatus(id, v) { if (v) S.user.status[id] = v; else delete S.user.status[id]; save(); render(); }
 function detail() {
-  const e = S.events.find(e => e.id === S.id); if (!e) return [h('p', { class:'empty' }, T('Event introuvable.', "Event not found.")), h('button', { class:'second', onclick:() => history.back() }, T('Retour', "Back"))];
+  const e = S.events.find(e => e.id === S.id); if (!e) return [h('p', { class:'empty' }, T('Event introuvable.', "Event not found.")), h('button', { class:'second', onclick:leave }, T('Retour', "Back"))];
   const st = S.user.status[e.id], t = L.today(), url = /^https:\/\//.test(e.url || '') && e.url;
   const info = (k, v, note, cls) => h('div', { class:'card' }, h('span', { class:'small' }, k), h('strong', { class:cls }, v), note && h('span', { class:'small' }, note));
   const mark = h('button', { class:'icon', 'aria-label':st === 'follow' || st === 'going' ? T('Ne plus suivre', "Stop following") : T('Suivre', "Follow"), style:st && st !== 'hide' ? 'color:var(--green)' : '', onclick:() => setStatus(e.id, st === 'follow' || st === 'going' ? null : 'follow') }, icon('mark', st && st !== 'hide'));
-  return [h('div', { class:'row' }, btn('back', T('Retour', "Back"), () => history.back()), mark),
+  return [h('div', { class:'row' }, wide.matches ? btn('close', T('Fermer', 'Close'), leave) : btn('back', T('Retour', "Back"), leave), mark),
     h('h1', { style:'margin:18px 0 8px;line-height:1.2' }, e.title), h('p', { class:'meta small' }, h('i', { class:'dot', color:type(e)[1] }), [label(type(e)), e.organizer].filter(Boolean).join(', ')),
     h('div', { class:'seg' }, [['follow',T('À décider', "To decide")],['going',T("J'y vais", "Going")],['hide',T('Masquer', "Hide")]].map(([k, l]) => h('button', { 'aria-pressed':String(st === k), onclick:() => setStatus(e.id, st === k ? null : k) }, l))),
     url && h('a', { class:'primary', style:'margin-bottom:16px', href:url, target:'_blank', rel:'noopener noreferrer' }, T('Voir le détail', "View details")),
@@ -116,9 +117,73 @@ function filters() {
     h('h2', {}, T('Inscription', "Registration")), opt(T('Masquer les inscriptions closes', "Hide closed registration"), u.hideClosed, () => { u.hideClosed = !u.hideClosed; }),
     h('button', { class:'second', onclick:() => { u.off = []; u.price = 'all'; u.hideClosed = false; save(); render(); } }, T('Tout réafficher', "Show all again"))];
 }
-function open(id) { history.pushState({ id }, '', '#' + encodeURIComponent(id)); S.id = id; render(); scrollTo(0, 0); }
+function leave() {
+  if (!wide.matches) return history.back();
+  const id = S.id; S.id = null; history.replaceState(null, '', location.pathname + location.search); render();
+  document.querySelector(`[data-k="${CSS.escape('e-' + id)}"]`)?.focus({ preventScroll:true });
+}
+function monthGrid() {
+  const first = S.month + '-01', d = L.parse(first), start = L.monday(first), t = L.today(), q = S.q; S.q = null; const ev = list(); S.q = q;
+  const go = n => { S.month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)).toISOString().slice(0, 7); render(); };
+  const pick = s => { S.tab = 'home'; S.q = null; S.day = s; S.week = L.monday(s); S.month = s.slice(0, 7); render(); scrollTo(0, 0); };
+  const rows = Math.ceil(((d - L.parse(start)) / 864e5 + new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()) / 7);
+  return h('section', { class:'month' },
+    h('div', { class:'row' }, h('h2', {}, `${months()[d.getUTCMonth()].replace(/^./, c => c.toUpperCase())} ${d.getUTCFullYear()}`), h('div', { class:'row', style:'gap:0' }, btn('left', T('Mois précédent', 'Previous month'), () => go(-1)), btn('right', T('Mois suivant', 'Next month'), () => go(1)))),
+    h('div', { class:'grid' }, [...T('LMMJVSD', 'MTWTFSS')].map(c => h('span', { class:'small', 'aria-hidden':'true' }, c)), [...Array(rows * 7)].map((_, i) => {
+      const s = L.add(start, i), on = ev.filter(e => L.onDay(e, s));
+      return h('button', { 'data-k':'d-' + s, class:`cell${s === S.day && S.tab !== 'follows' ? ' on' : ''}${s === t ? ' today' : ''}${s.slice(0, 7) !== S.month ? ' out' : ''}`, 'aria-pressed':String(s === S.day), 'aria-label':`${dated(s)}, ${on.length} event${on.length > 1 ? 's' : ''}`, onclick:() => pick(s) }, String(L.parse(s).getUTCDate()), h('span', { class:'dots' }, on.slice(0, 3).map(e => h('i', { color:type(e)[1] }))));
+    })),
+    h('button', { class:'link', 'data-k':'today', onclick:() => pick(t) }, T("Revenir à aujourd'hui", 'Back to today')));
+}
+function side() {
+  const u = S.user, opt = (l, on, fn, c, k) => h('button', { class:'opt', 'data-k':'f-' + k, 'aria-pressed':String(on), onclick:() => { fn(); save(); render(); } }, c && h('i', { class:'dot', color:c }), h('span', {}, l), h('span', { 'aria-hidden':'true' }, on ? '✓' : ''));
+  const tab = (k, i, l) => h('button', { class:'tab', 'data-k':'t-' + k, 'aria-current':(S.tab === 'follows') === (k === 'follows') ? 'page' : null, onclick:() => { S.tab = k; render(); scrollTo(0, 0); } }, icon(i), l);
+  const seg = (o, cur, k, fn) => h('div', { class:'seg', style:`grid-template-columns:repeat(${o.length},1fr)` }, o.map(([v, l]) => h('button', { 'data-k':k + v, 'aria-pressed':String(cur === v), onclick:() => fn(v) }, l)));
+  const dirty = u.off.length || u.price !== 'all' || u.hideClosed;
+  return h('aside', { id:'side' },
+    h('div', { class:'brand' }, h('img', { src:'icons/lien-192.png', alt:'', width:40, height:40 }), h('strong', {}, 'Tech Events SG')),
+    h('nav', { class:'tabs', 'aria-label':'Navigation' }, tab('home', 'cal', T('Agenda', 'Calendar')), tab('follows', 'mark', T('Suivis', 'Saved'))),
+    monthGrid(),
+    h('h2', {}, 'Type'), ...Object.entries(TYPES).map(([k, t]) => opt(label(t), !u.off.includes(k), () => { u.off = u.off.includes(k) ? u.off.filter(x => x !== k) : [...u.off, k]; }, t[1], k)),
+    h('h2', {}, T('Prix', 'Price')), seg([['all', T('Tous', 'All')], ['free', T('Gratuit', 'Free')], ['paid', T('Payant', 'Paid')]], u.price, 'p-', v => { u.price = v; save(); render(); }),
+    opt(T('Masquer les inscriptions closes', 'Hide closed registration'), u.hideClosed, () => { u.hideClosed = !u.hideClosed; }, null, 'closed'),
+    dirty && h('button', { class:'link', 'data-k':'reset', onclick:() => { u.off = []; u.price = 'all'; u.hideClosed = false; save(); render(); } }, T('Tout réafficher', 'Show all again')),
+    h('h2', {}, T('Langue', 'Language')), seg([['fr', 'Français'], ['en', 'English']], lang, 'l-', setLang));
+}
+function agendaWide() {
+  const ev = list(), t = L.today(), out = [];
+  out.push(h('div', { class:'find' }, icon('search'), h('input', { id:'q', type:'search', 'data-k':'q', value:S.q || '', placeholder:T('Chercher un titre, un lieu, un organisateur', 'Search title, venue or organiser'), 'aria-label':T('Chercher', 'Search'), oninput:e => { S.q = e.target.value; const p = e.target.selectionStart; render(); try { $('q').setSelectionRange(p, p); } catch {} } })));
+  if (S.error) return [...out, h('p', { class:'empty' }, T('La liste des events ne se charge pas. Vérifie ta connexion puis recharge la page.', "The event list didn't load. Check your connection, then reload the page."))];
+  if ((S.q || '').trim()) return [...out, h('h1', {}, `${ev.length} ${T('résultat', 'result')}${ev.length > 1 ? 's' : ''}`), ...ev.map(e => card(e))];
+  const groups = new Map([[S.day, []]]);
+  for (const e of ev) if ((e.endDate || e.date) >= S.day) { const k = e.date < S.day ? S.day : e.date; groups.has(k) ? groups.get(k).push(e) : groups.set(k, [e]); }
+  for (const [k, l] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const title = dated(k).replace(/^./, c => c.toUpperCase()) + (k.slice(0, 4) !== t.slice(0, 4) ? ' ' + k.slice(0, 4) : '');
+    out.push(h('div', { class:'dayhead' }, h(k === S.day ? 'h1' : 'h2', {}, k === t ? T("Aujourd'hui, ", 'Today, ') + dated(k) : title), h('span', { class:'small' }, l.length ? `${l.length} event${l.length > 1 ? 's' : ''}` : '')),
+      ...(l.length ? l.map(e => card(e, !!e.endDate)) : [h('p', { class:'empty' }, T('Aucun event ce jour.', 'No events on this day.'))]));
+  }
+  return out;
+}
+function upcoming() {
+  const t = L.today(), l = S.events.filter(e => saved(e.id) && !L.past(e, t)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  return [h('h2', {}, T('Tes prochains events', 'Your next events')), ...(l.length ? l.map(e => card(e)) : [h('p', { class:'empty' }, T("Enregistre un event avec le signet, il s'affichera ici.", 'Save an event with the bookmark and it will show here.'))])];
+}
+function desktop() {
+  return [side(), h('div', { id:'center' }, S.tab === 'follows' ? follows() : agendaWide()), h('aside', { id:'pane', 'aria-label':T("Détail de l'event", 'Event details') }, S.id ? detail() : upcoming())];
+}
+function open(id) {
+  if (wide.matches) { history[S.id ? 'replaceState' : 'pushState']({ id }, '', '#' + encodeURIComponent(id)); S.id = id; render(); $('pane').scrollTop = 0; return; }
+  history.pushState({ id }, '', '#' + encodeURIComponent(id)); S.id = id; render(); scrollTo(0, 0); }
 function render() {
   document.documentElement.lang = lang;
+  document.body.classList.toggle('wide', wide.matches);
+  if (wide.matches) {
+    const y = scrollY, k = document.activeElement?.dataset?.k, side = $('side')?.scrollTop || 0, pane = $('pane')?.scrollTop || 0;
+    $('nav').hidden = true; $('view').replaceChildren(...desktop());
+    $('side').scrollTop = side; $('pane').scrollTop = pane; scrollTo(0, y);
+    if (k) document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll:true });
+    return;
+  }
   $('view').replaceChildren(...(S.id ? detail() : { home, follows, filters }[S.tab]()).filter(Boolean));
   const f = S.user.off.length || S.user.price !== 'all' || S.user.hideClosed;
   $('nav').hidden = !!S.id;
@@ -129,6 +194,7 @@ async function load() {
   try { const r = await fetch('events.json', { cache:'no-cache' }); if (!r.ok) throw 0; RAW = (await r.json()).filter(L.valid); S.events = RAW.map(localize); S.error = false; } catch { if (!S.events.length) S.error = true; }
   if (document.activeElement?.id !== 'note') render();
 }
+wide.addEventListener('change', () => { render(); scrollTo(0, 0); });
 let seen = L.today();
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; const t = L.today(); if (t !== seen) { if (S.day === seen) { S.day = t; S.week = L.monday(t); } seen = t; } load(); });
 if (location.hash.length > 1) { S.id = decodeURIComponent(location.hash.slice(1)); history.replaceState(null, '', location.pathname + location.search); history.pushState({}, '', '#' + encodeURIComponent(S.id)); }
