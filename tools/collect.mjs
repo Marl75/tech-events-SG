@@ -4,15 +4,19 @@ import fs from 'fs';
 const src = JSON.parse(fs.readFileSync(new URL('./sources.json', import.meta.url)));
 const days = Number(process.argv[2]) || 60, now = Date.now(), end = now + days * 864e5;
 const out = new Map(), wait = ms => new Promise(r => setTimeout(r, ms));
-async function page(url) {
-  await wait(800);
-  try {
-    const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(25000) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const m = (await r.text()).match(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-    if (!m) throw new Error('données absentes de la page');
-    return JSON.parse(m[1]).props.pageProps;
-  } catch (e) { console.error('ERREUR', url, e.message); return null; }
+// Meetup répond parfois très lentement : 3 essais par page, sinon un groupe suivi passe inaperçu toute la semaine.
+async function page(url, tries = 3) {
+  for (let i = 1; i <= tries; i++) {
+    await wait(i === 1 ? 800 : 5000);
+    try {
+      const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(40000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const m = (await r.text()).match(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if (!m) throw new Error('données absentes de la page');
+      return JSON.parse(m[1]).props.pageProps;
+    } catch (e) { console.error(i < tries ? 'nouvel essai' : 'ERREUR', url, e.message); }
+  }
+  return null;
 }
 // Toutes les heures sont converties en heure de Singapour, même pour un event en ligne en Europe.
 const sgt = t => { const s = new Date(+new Date(t) + 8 * 36e5).toISOString(); return [s.slice(0, 10), s.slice(11, 16)]; };
